@@ -63,6 +63,7 @@ footer{text-align:center;color:var(--soft);font-size:15px;padding:40px 0}
 .reveal.in,.noanim .reveal{opacity:1;transform:none}
 #music{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:60;display:none;gap:8px}
 #music.show{display:flex}
+#toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;background:var(--rose);color:#fff;padding:10px 20px;border-radius:99px;font-size:16px;display:none;max-width:90vw;text-align:center}#toast.on{display:block}
 #lb{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:20px}
 #lb.on{display:flex}#lb img{max-width:100%;max-height:100%;border-radius:10px}
 </style>
@@ -114,7 +115,9 @@ Forever yours ♥</div></div>
     <div class="sub">Now and always</div>
     <div class="paper"><div id="final" contenteditable="true" data-k="final">Thank you for every laugh, every hug and every ordinary day that you made magical. One year down, and I choose you again and again. I love you, today and always. ♥</div></div>
   </section>
-  <footer>Made with love · <span contenteditable="true" data-k="sign">Your name</span></footer>
+  <footer>Made with love · <span contenteditable="true" data-k="sign">Your name</span>
+<div style="margin-top:18px"><button class="btn" id="exp">Export backup</button> <button class="btn" id="imp">Import backup</button></div>
+<div class="hint" style="margin-top:8px">Export on one device, import on another to move everything across.</div></footer>
 </main>
 
 <div id="music">
@@ -122,6 +125,8 @@ Forever yours ♥</div></div>
   <button class="btn" id="mAdd" title="Choose a song from your device">Change song</button>
 </div>
 <input type="file" id="audioIn" accept="audio/*" hidden>
+<div id="toast"></div>
+<input type="file" id="impIn" accept=".json,application/json" hidden>
 <input type="file" id="imgIn" accept="image/*" multiple hidden>
 <div id="lb"><img alt=""></div>
 <audio id="aud" loop></audio>
@@ -132,7 +137,8 @@ var K='anniv-v1', S={t:{},g:[],e:null};
 var $=function(s){return document.querySelector(s)};
 try{var r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast()}}
-function toast(){var h=$('.hint');if(h)h.textContent='Storage is full, so some changes may not be saved. Try removing a photo.'}
+function msg(t){var n=$('#toast');n.textContent=t;n.classList.add('on');setTimeout(function(){n.classList.remove('on')},4500)}
+function toast(){msg('Storage is full, so your latest change may not be saved. Try removing a photo.')}
 
 /* editable text */
 document.querySelectorAll('[data-k]').forEach(function(el){
@@ -211,6 +217,25 @@ $('#mAdd').onclick=function(){$('#audioIn').click()};
 $('#audioIn').onchange=function(){var f=this.files[0];if(!f)return;idbSet(f);setAudio(f);aud.play().catch(function(){})};
 idb().then(function(d){db=d;return idbGet()}).then(function(b){if(b)setAudio(b);label()});
 label();
+
+/* backup */
+function d2b(u){var p=u.split(','),m=p[0].match(/:(.*?);/)[1],s=atob(p[1]),n=s.length,a=new Uint8Array(n);while(n--)a[n]=s.charCodeAt(n);return new Blob([a],{type:m})}
+$('#exp').onclick=async function(){
+  var out={v:1,S:S,audio:null};
+  try{var b=await idbGet();if(b)out.audio=await new Promise(function(r){var fr=new FileReader();fr.onload=function(){r(fr.result)};fr.readAsDataURL(b)})}catch(e){}
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='our-anniversary-backup.json';document.body.appendChild(a);a.click();a.remove();msg('Backup downloaded')
+};
+$('#imp').onclick=function(){$('#impIn').click()};
+$('#impIn').onchange=function(){
+  var f=this.files[0];this.value='';if(!f)return;
+  var fr=new FileReader();fr.onload=async function(){
+    try{var d=JSON.parse(fr.result),s=d.S||{};S={t:s.t||{},g:s.g||[],e:s.e||S.e};save();
+      document.querySelectorAll('[data-k]').forEach(function(el){if(S.t[el.dataset.k]!=null)el.innerText=S.t[el.dataset.k]});
+      drawG();drawT();
+      if(d.audio){var bl=d2b(d.audio);idbSet(bl);setAudio(bl);label()}
+      msg('Backup imported ♥')}catch(e){msg('That file couldn’t be read')}
+  };fr.readAsText(f)
+};
 
 /* open */
 $('#open').onclick=function(){
