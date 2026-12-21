@@ -116,8 +116,8 @@ Forever yours ♥</div></div>
     <div class="paper"><div id="final" contenteditable="true" data-k="final">Thank you for every laugh, every hug and every ordinary day that you made magical. One year down, and I choose you again and again. I love you, today and always. ♥</div></div>
   </section>
   <footer>Made with love · <span contenteditable="true" data-k="sign">Your name</span>
-<div style="margin-top:18px"><button class="btn" id="exp">Export backup</button> <button class="btn" id="imp">Import backup</button></div>
-<div class="hint" style="margin-top:8px">Export on one device, import on another to move everything across.</div></footer>
+<div id="tools" style="margin-top:18px;display:none"><button class="btn" id="bake">Download finished version</button> <button class="btn" id="exp">Export backup</button> <button class="btn" id="imp">Import backup</button></div>
+<div class="hint" id="tools2" style="margin-top:8px;display:none">Finished editing? Tap “Download finished version” and upload that file to your host in place of the old one. Every device will then show the same site.</div></footer>
 </main>
 
 <div id="music">
@@ -131,11 +131,14 @@ Forever yours ♥</div></div>
 <div id="lb"><img alt=""></div>
 <audio id="aud" loop></audio>
 
+<script id="seed" type="application/json">{}</script>
 <script>
 (function(){
 var K='anniv-v1', S={t:{},g:[],e:null};
 var $=function(s){return document.querySelector(s)};
+var SEED={},fresh=false;try{SEED=JSON.parse($('#seed').textContent)||{}}catch(e){}
 try{var r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+if(SEED.id&&S.seedId!==SEED.id){fresh=true;S={t:SEED.t||{},g:SEED.g||[],e:SEED.e||null,seedId:SEED.id};try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast()}}
 function msg(t){var n=$('#toast');n.textContent=t;n.classList.add('on');setTimeout(function(){n.classList.remove('on')},4500)}
 function toast(){msg('Storage is full, so your latest change may not be saved. Try removing a photo.')}
@@ -215,7 +218,7 @@ mb.onclick=function(){if(!hasA){$('#audioIn').click();return}aud.paused?aud.play
 aud.onplay=aud.onpause=label;
 $('#mAdd').onclick=function(){$('#audioIn').click()};
 $('#audioIn').onchange=function(){var f=this.files[0];if(!f)return;idbSet(f);setAudio(f);aud.play().catch(function(){})};
-idb().then(function(d){db=d;return idbGet()}).then(function(b){if(b)setAudio(b);label()});
+idb().then(function(d){db=d;return idbGet()}).then(function(b){if(SEED.audio&&(fresh||!b)){b=d2b(SEED.audio);idbSet(b)}if(b)setAudio(b);label()});
 label();
 
 /* backup */
@@ -235,6 +238,20 @@ $('#impIn').onchange=function(){
       if(d.audio){var bl=d2b(d.audio);idbSet(bl);setAudio(bl);label()}
       msg('Backup imported ♥')}catch(e){msg('That file couldn’t be read')}
   };fr.readAsText(f)
+};
+
+/* editor tools + finished version */
+function tools(){var on=location.hash==='#edit';$('#tools').style.display=$('#tools2').style.display=on?'block':'none'}
+tools();window.addEventListener('hashchange',tools);
+$('#bake').onclick=async function(){
+  try{
+    var src=await (await fetch(location.href.split('#')[0],{cache:'no-store'})).text();
+    var audio=null,b=await idbGet();
+    if(b)audio=await new Promise(function(r){var fr=new FileReader();fr.onload=function(){r(fr.result)};fr.readAsDataURL(b)});
+    var js=JSON.stringify({id:Date.now(),t:S.t,g:S.g,e:S.e,audio:audio}).replace(/</g,'\\u003c');
+    var out=src.replace(/(<script id="seed" type="application\/json">)[\s\S]*?(<\/script>)/,function(m,a,c){return a+js+c});
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/html'}));a.download='index.html';document.body.appendChild(a);a.click();a.remove();msg('Finished version downloaded ♥')
+  }catch(e){msg('Could not build it here. Use your hosted link, not a local file.')}
 };
 
 /* open */
